@@ -1,0 +1,5 @@
+docker build -t ghcr.io/frogeperson/fuzzware-orchestrator:latest ./orchestrator
+docker push ghcr.io/frogeperson/fuzzware-orchestrator:latest
+
+docker swarm init
+docker stack deploy --with-registry-auth -c docker-stack.yml fuzzware

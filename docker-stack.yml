@@ -1,0 +1,28 @@
+version: "3.8"
+
+services:
+  orchestrator:
+    image: ghcr.io/frogeperson/fuzzware-orchestrator:latest
+    ports:
+      - target: 8080
+        published: 8080
+        protocol: tcp
+        mode: ingress
+    environment:
+      - ORCHESTRATOR_PORT=8080
+      - STATIC_ROOT=/app/www
+    networks:
+      - fuzzware_net
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+      update_config:
+        parallelism: 1
+        delay: 5s
+        order: start-first
+
+networks:
+  fuzzware_net:
+    driver: overlay
+    attachable: true
