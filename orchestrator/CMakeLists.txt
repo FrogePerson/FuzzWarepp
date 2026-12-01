@@ -12,7 +12,10 @@ find_package(Drogon CONFIG REQUIRED)
 
 add_executable(orchestrator
     main.cpp
-    Controllers/StatusController.cpp
+    Controllers/InventoryController.h
+    Controllers/InventoryController.cpp
+    Services/InventoryService.h
+    Services/InventoryService.cpp
 )
 
 target_link_libraries(orchestrator PRIVATE Drogon::Drogon)

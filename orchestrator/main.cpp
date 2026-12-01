@@ -21,8 +21,10 @@ int main() {
         .setLogLevel(trantor::Logger::kInfo)
         .addListener("0.0.0.0", port)
         .setThreadNum(0)
+        .setClientMaxBodySize(100 * 1024 * 1024) // 100 MB
         .setDocumentRoot(staticRoot)
         .setHomePage("index.html")
+        .setIdleConnectionTimeout(0)
         .run();
 
     return 0;

@@ -13,3 +13,4 @@ project ("FuzzWare++")
 
 # Включите подпроекты.
 add_subdirectory ("orchestrator")
+add_subdirectory ("rag_service")
