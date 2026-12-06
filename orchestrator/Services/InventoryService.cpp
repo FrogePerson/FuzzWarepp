@@ -28,7 +28,7 @@ std::string InventoryService::dispatchPdfToModule1(const std::string& originalNa
 
     std::ofstream out(fullPath, std::ios::binary);
     if (!out) {
-        std::cerr << "[Orchestrator] Не удалось открыть файл для записи: "
+        std::cerr << "[Orchestrator] Failed to open file for writing: "
             << fullPath << std::endl;
         return "";
     }
@@ -36,8 +36,8 @@ std::string InventoryService::dispatchPdfToModule1(const std::string& originalNa
     out.write(fileBytes.data(), static_cast<std::streamsize>(fileBytes.size()));
     out.close();
 
-    std::cout << "[Orchestrator] PDF сохранен: " << fullPath
-        << " (оригинал: " << originalName << ")" << std::endl;
+    std::cout << "[Orchestrator] PDF saved: " << fullPath
+        << " (original: " << originalName << ")" << std::endl;
 
     return fullPath.string();
 }

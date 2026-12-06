@@ -15,7 +15,7 @@ void InventoryController::uploadBoardPdf(
         if (parser.parse(req) != 0 || parser.getFiles().empty()) {
             Json::Value err;
             err["ok"] = false;
-            err["error"] = "PDF не передан";
+            err["error"] = "PDF file is missing";
             auto resp = drogon::HttpResponse::newHttpJsonResponse(err);
             resp->setStatusCode(drogon::k400BadRequest);
             callback(resp);
@@ -29,7 +29,7 @@ void InventoryController::uploadBoardPdf(
         if (savedPath.empty()) {
             Json::Value err;
             err["ok"] = false;
-            err["error"] = "Не удалось сохранить PDF";
+            err["error"] = "Failed to save PDF";
             auto resp = drogon::HttpResponse::newHttpJsonResponse(err);
             resp->setStatusCode(drogon::k500InternalServerError);
             callback(resp);
@@ -61,7 +61,17 @@ void InventoryController::uploadBoardPdf(
                         Json::Value body;
                         body["ok"] = ok;
                         body["saved_path"] = savedPath;
-                        body["message"] = ok ? "Передано в Модуль 1" : "Ошибка вызова Модуля 1";
+
+                        auto ragJson = ragResp ? ragResp->getJsonObject() : nullptr;
+                        if (ok && ragJson && ragJson->isMember("inventory")) {
+                            body["inventory"] = (*ragJson)["inventory"];
+                        }
+                        else if (ragJson && ragJson->isMember("error")) {
+                            body["error"] = (*ragJson)["error"];
+                        }
+                        else {
+                            body["error"] = "Failed to call Module 1";
+                        }
 
                         auto resp = drogon::HttpResponse::newHttpJsonResponse(body);
                         resp->setStatusCode(ok ? drogon::k200OK : drogon::k502BadGateway);

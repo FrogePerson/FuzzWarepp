@@ -5,12 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>FuzzWare++ — Инвентаризатор железа</title>
     <style>
+        * {
+            box-sizing: border-box;
+        }
+
         body {
             font-family: system-ui, -apple-system, sans-serif;
             background: #141414;
             color: #e6e6e6;
-            max-width: 680px;
-            margin: 60px auto;
+            max-width: 1100px;
+            margin: 48px auto;
             padding: 0 20px;
         }
 
@@ -56,6 +60,7 @@
             cursor: pointer;
             font-size: 14px;
             font-weight: 600;
+            white-space: nowrap;
         }
 
             button:disabled {
@@ -67,7 +72,7 @@
                 background: #3b7ef7;
             }
 
-        .badge {
+        .status-badge {
             display: inline-block;
             padding: 4px 10px;
             border-radius: 4px;
@@ -77,14 +82,105 @@
             background: #333;
         }
 
-            .badge.ok {
+            .status-badge.ok {
                 background: #1f5c2e;
                 color: #a7f3b5;
             }
 
-            .badge.err {
+            .status-badge.err {
                 background: #6b1d1d;
                 color: #ffb3b3;
+            }
+
+        .inv-card {
+            margin-top: 8px;
+            padding: 16px;
+            background: #181a1f;
+            border: 1px solid #2e323c;
+            border-radius: 8px;
+        }
+
+        .inv-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px 24px;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #2b2f38;
+            font-size: 14px;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+        }
+
+        .inv-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+            .inv-table th,
+            .inv-table td {
+                text-align: left;
+                padding: 10px;
+                border-bottom: 1px solid #2b2f38;
+                vertical-align: top;
+            }
+
+            .inv-table th {
+                color: #9aa4b2;
+                font-weight: 600;
+                white-space: nowrap;
+            }
+
+            .inv-table td.pins-col {
+                font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+                font-size: 12px;
+                color: #b8c2d0;
+                max-width: 180px;
+                word-break: break-word;
+            }
+
+        .tag {
+            display: inline-block;
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .tag-ext {
+            background: #1e3a5f;
+            color: #7cc4ff;
+        }
+
+        .tag-int {
+            background: #2d2547;
+            color: #c4a5ff;
+        }
+
+        .tag-ds-yes {
+            background: #4a2c16;
+            color: #ffb86c;
+        }
+
+        .tag-ds-no {
+            background: #262a33;
+            color: #8c95a6;
+        }
+
+        details.raw-json {
+            margin-top: 14px;
+            font-size: 12px;
+            color: #8c95a6;
+        }
+
+            details.raw-json summary {
+                cursor: pointer;
+                user-select: none;
+                margin-bottom: 8px;
             }
 
         pre {
@@ -95,6 +191,11 @@
             overflow-x: auto;
             font-size: 13px;
             margin: 0;
+            color: #d8dee9;
+        }
+
+        .hidden {
+            display: none;
         }
     </style>
 </head>
@@ -108,8 +209,9 @@
             <button id="submitBtn" type="submit">Отправить в Модуль 1</button>
         </form>
 
-        <div id="statusBadge" class="badge">Ожидание файла</div>
-        <pre id="output">{}</pre>
+        <div id="statusBadge" class="status-badge">Ожидание файла</div>
+        <div id="inventory-view"></div>
+        <pre id="output" class="hidden"></pre>
     </div>
 
     <script>
@@ -117,7 +219,78 @@
         const input = document.getElementById('pdfInput');
         const btn = document.getElementById('submitBtn');
         const badge = document.getElementById('statusBadge');
+        const inventoryView = document.getElementById('inventory-view');
         const output = document.getElementById('output');
+
+        function esc(str) {
+            return String(str ?? '—')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+        }
+
+        function renderInventory(data) {
+            const inv = data.inventory;
+            if (!inv) {
+                inventoryView.innerHTML = '';
+                return false;
+            }
+
+            const mcu = inv.mcu || {};
+            const devices = Array.isArray(inv.devices) ? inv.devices : [];
+
+            const rows = devices.map(d => {
+                const isExt = d.type === 'external_chip';
+                const typeTag = isExt
+                    ? '<span class="tag tag-ext">Внешний чип</span>'
+                    : '<span class="tag tag-int">Периферия МК</span>';
+                const dsTag = d.datasheet_needed
+                    ? '<span class="tag tag-ds-yes">Нужен даташит</span>'
+                    : '<span class="tag tag-ds-no">Не нужен</span>';
+                const pins = Array.isArray(d.pins) && d.pins.length ? esc(d.pins.join(', ')) : '—';
+
+                return `
+                        <tr>
+                            <td><strong>${esc(d.name)}</strong></td>
+                            <td>${typeTag}</td>
+                            <td>${esc(d.interface || '—')}</td>
+                            <td class="pins-col">${pins}</td>
+                            <td>${esc(d.purpose)}</td>
+                            <td>${dsTag}</td>
+                        </tr>`;
+            }).join('');
+
+            inventoryView.innerHTML = `
+                    <div class="inv-card">
+                        <div class="inv-meta">
+                            <div><strong>Плата:</strong> ${esc(inv.board_name)}</div>
+                            <div><strong>МК:</strong> ${esc(mcu.model)} (${esc(mcu.vendor)})</div>
+                            <div><strong>Ядро:</strong> ${esc(mcu.core_hint)}</div>
+                            <div><strong>Устройств:</strong> ${devices.length}</div>
+                        </div>
+                        <div class="table-wrap">
+                            <table class="inv-table">
+                                <thead>
+                                    <tr>
+                                        <th>Устройство</th>
+                                        <th>Тип</th>
+                                        <th>Интерфейс</th>
+                                        <th>Пины</th>
+                                        <th>Назначение</th>
+                                        <th>Даташит</th>
+                                    </tr>
+                                </thead>
+                                <tbody>${rows}</tbody>
+                            </table>
+                        </div>
+                        <details class="raw-json">
+                            <summary>Показать сырой JSON</summary>
+                            <pre>${esc(JSON.stringify(data, null, 2))}</pre>
+                        </details>
+                    </div>`;
+
+            return true;
+        }
 
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
@@ -127,8 +300,11 @@
             formData.append('file', input.files[0]);
 
             btn.disabled = true;
-            badge.className = 'badge';
-            badge.textContent = 'Загрузка и передача в Модуль 1...';
+            badge.className = 'status-badge';
+            badge.textContent = 'Загрузка и анализ PDF в Модуле 1...';
+            inventoryView.innerHTML = '';
+            output.classList.add('hidden');
+            output.textContent = '';
 
             try {
                 const res = await fetch('/api/inventory/upload', {
@@ -136,13 +312,22 @@
                     body: formData
                 });
                 const data = await res.json();
-                badge.className = 'badge ' + (res.ok && data.ok ? 'ok' : 'err');
-                badge.textContent = res.ok && data.ok ? 'УСПЕШНО (проверь логи rag-service)' : `ОШИБКА (HTTP ${res.status})`;
-                output.textContent = JSON.stringify(data, null, 2);
+                const isOk = res.ok && data.ok;
+
+                badge.className = 'status-badge ' + (isOk ? 'ok' : 'err');
+                badge.textContent = isOk
+                    ? 'УСПЕШНО — анализ завершён'
+                    : `ОШИБКА (HTTP ${res.status})`;
+
+                if (!isOk || !renderInventory(data)) {
+                    output.textContent = JSON.stringify(data, null, 2);
+                    output.classList.remove('hidden');
+                }
             } catch (err) {
-                badge.className = 'badge err';
+                badge.className = 'status-badge err';
                 badge.textContent = 'ОШИБКА СЕТИ';
                 output.textContent = String(err);
+                output.classList.remove('hidden');
             } finally {
                 btn.disabled = false;
             }

@@ -32,6 +32,9 @@ services:
     environment:
       - RAG_PORT=8081
       - STORAGE_DIR=/app/storage
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - GEMINI_MODEL=gemini-3.5-flash
+      - GEMINI_API_BASE=${GEMINI_API_BASE:-https://generativelanguage.googleapis.com}
     volumes:
       - fuzzware_storage:/app/storage
     networks:

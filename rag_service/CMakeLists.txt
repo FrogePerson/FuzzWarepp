@@ -6,6 +6,8 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 if(MSVC)
     add_compile_definitions(_CRT_SECURE_NO_WARNINGS)
+        add_compile_options(/utf-8)
+    add_compile_definitions(_CRT_SECURE_NO_WARNINGS)
 endif()
 
 find_package(Drogon CONFIG REQUIRED)
@@ -16,8 +18,9 @@ add_executable(rag_service
     Controllers/InventoryController.cpp
     Services/HardwareInventoryService.h
     Services/HardwareInventoryService.cpp
+    Services/AIService.cpp
     
-)
+ "Services/AIService.h")
 
 target_include_directories(rag_service PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(rag_service PRIVATE Drogon::Drogon)
