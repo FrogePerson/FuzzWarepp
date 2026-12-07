@@ -20,7 +20,6 @@ void InventoryController::runInventory(
         }
 
         const std::string filePath = (*json)["file_path"].asString();
-
         HardwareInventoryService::inspectBoardPdf(
             filePath,
             [callback = std::move(callback)](bool ok, const Json::Value& inventory, const std::string& error) {

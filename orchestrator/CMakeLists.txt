@@ -16,6 +16,8 @@ add_executable(orchestrator
     Controllers/InventoryController.cpp
     Services/InventoryService.h
     Services/InventoryService.cpp
+    Services/DocsService.cpp
+    Controllers/DocsController.cpp
 )
 
 target_link_libraries(orchestrator PRIVATE Drogon::Drogon)

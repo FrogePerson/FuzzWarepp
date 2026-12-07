@@ -197,6 +197,102 @@
         .hidden {
             display: none;
         }
+        .card + .card {
+            margin-top: 24px;
+        }
+
+        .row-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 14px;
+            align-items: center;
+        }
+
+        select,
+        input[type="text"] {
+            background: #111;
+            border: 1px solid #333;
+            border-radius: 6px;
+            padding: 9px 12px;
+            color: #e6e6e6;
+            font-size: 14px;
+        }
+
+        select {
+            min-width: 240px;
+        }
+
+        .toc-box {
+            margin-top: 12px;
+            padding: 14px;
+            background: #181a1f;
+            border: 1px solid #2e323c;
+            border-radius: 8px;
+        }
+
+        .toc-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 12px;
+        }
+
+            .toc-toolbar input[type="text"] {
+                flex: 1;
+                min-width: 200px;
+            }
+
+        .btn-secondary {
+            background: #2b303a;
+            color: #d8dee9;
+            padding: 8px 12px;
+            font-size: 13px;
+        }
+
+            .btn-secondary:hover:not(:disabled) {
+                background: #383f4d;
+            }
+
+        .toc-list {
+            max-height: 360px;
+            overflow-y: auto;
+            border: 1px solid #2b2f38;
+            border-radius: 6px;
+            background: #121418;
+            padding: 8px 10px;
+        }
+
+        .toc-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 5px 6px;
+            border-radius: 4px;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+            .toc-item:hover {
+                background: #1d2129;
+            }
+
+        .toc-pages {
+            margin-left: auto;
+            color: #8c95a6;
+            font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+            font-size: 12px;
+            white-space: nowrap;
+        }
+
+        .md-preview {
+            margin-top: 14px;
+            max-height: 420px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+        }
     </style>
 </head>
 <body>
@@ -212,6 +308,51 @@
         <div id="statusBadge" class="status-badge">Ожидание файла</div>
         <div id="inventory-view"></div>
         <pre id="output" class="hidden"></pre>
+    </div>
+    <div class="card">
+        <h2>Модуль 1Б: Нарезчик даташитов (PDF/DOCX → Markdown)</h2>
+        <p class="sub">Загрузите даташит МК или внешнего чипа, выберите нужные главы и подготовьте Markdown для RAG</p>
+
+        <form id="datasheetForm">
+            <div class="row-grid">
+                <select id="componentSelect">
+                    <option value="">Компонент (укажите вручную или загрузите ТЗ выше)</option>
+                </select>
+                <input id="componentManual" type="text" placeholder="Имя чипа, напр. 1986BE92FI">
+            </div>
+
+            <div class="upload-row">
+                <input id="dsFileInput" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required>
+                <button id="loadTocBtn" type="submit">1. Извлечь оглавление</button>
+            </div>
+        </form>
+
+        <div id="dsStatusBadge" class="status-badge">Ожидание даташита</div>
+
+        <div id="tocSection" class="toc-box hidden">
+            <div class="toc-toolbar">
+                <input id="tocFilterInput" type="text" placeholder="Фильтр по названию главы (напр. UART, GPIO, Timer)...">
+                <button id="selectAllTocBtn" type="button" class="btn-secondary">Выбрать все</button>
+                <button id="clearAllTocBtn" type="button" class="btn-secondary">Снять все</button>
+            </div>
+
+            <div id="tocList" class="toc-list"></div>
+
+            <div id="manualRangeBlock" class="row-grid hidden" style="margin-top: 12px;">
+                <input id="manualRangesInput" type="text" style="flex: 1;"
+                       placeholder="Диапазоны страниц вручную (если нет закладок), напр.: 1-15, 42-60">
+            </div>
+
+            <div class="row-grid" style="margin-top: 14px; margin-bottom: 0;">
+                <button id="convertBtn" type="button">2. Нарезать выбранные главы в Markdown</button>
+                <span id="selectedStats" style="font-size: 13px; color: #9aa4b2;"></span>
+            </div>
+        </div>
+
+        <div id="mdResultBox" class="hidden">
+            <div id="mdMeta" style="margin-top: 12px; font-size: 13px; color: #9aa4b2;"></div>
+            <pre id="mdOutput" class="md-preview"></pre>
+        </div>
     </div>
 
     <script>
@@ -250,45 +391,46 @@
                 const pins = Array.isArray(d.pins) && d.pins.length ? esc(d.pins.join(', ')) : '—';
 
                 return `
-                        <tr>
-                            <td><strong>${esc(d.name)}</strong></td>
-                            <td>${typeTag}</td>
-                            <td>${esc(d.interface || '—')}</td>
-                            <td class="pins-col">${pins}</td>
-                            <td>${esc(d.purpose)}</td>
-                            <td>${dsTag}</td>
-                        </tr>`;
+                            <tr>
+                                <td><strong>${esc(d.name)}</strong></td>
+                                <td>${typeTag}</td>
+                                <td>${esc(d.interface || '—')}</td>
+                                <td class="pins-col">${pins}</td>
+                                <td>${esc(d.purpose)}</td>
+                                <td>${dsTag}</td>
+                            </tr>`;
             }).join('');
 
             inventoryView.innerHTML = `
-                    <div class="inv-card">
-                        <div class="inv-meta">
-                            <div><strong>Плата:</strong> ${esc(inv.board_name)}</div>
-                            <div><strong>МК:</strong> ${esc(mcu.model)} (${esc(mcu.vendor)})</div>
-                            <div><strong>Ядро:</strong> ${esc(mcu.core_hint)}</div>
-                            <div><strong>Устройств:</strong> ${devices.length}</div>
-                        </div>
-                        <div class="table-wrap">
-                            <table class="inv-table">
-                                <thead>
-                                    <tr>
-                                        <th>Устройство</th>
-                                        <th>Тип</th>
-                                        <th>Интерфейс</th>
-                                        <th>Пины</th>
-                                        <th>Назначение</th>
-                                        <th>Даташит</th>
-                                    </tr>
-                                </thead>
-                                <tbody>${rows}</tbody>
-                            </table>
-                        </div>
-                        <details class="raw-json">
-                            <summary>Показать сырой JSON</summary>
-                            <pre>${esc(JSON.stringify(data, null, 2))}</pre>
-                        </details>
-                    </div>`;
+                        <div class="inv-card">
+                            <div class="inv-meta">
+                                <div><strong>Плата:</strong> ${esc(inv.board_name)}</div>
+                                <div><strong>МК:</strong> ${esc(mcu.model)} (${esc(mcu.vendor)})</div>
+                                <div><strong>Ядро:</strong> ${esc(mcu.core_hint)}</div>
+                                <div><strong>Устройств:</strong> ${devices.length}</div>
+                            </div>
+                            <div class="table-wrap">
+                                <table class="inv-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Устройство</th>
+                                            <th>Тип</th>
+                                            <th>Интерфейс</th>
+                                            <th>Пины</th>
+                                            <th>Назначение</th>
+                                            <th>Даташит</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>${rows}</tbody>
+                                </table>
+                            </div>
+                            <details class="raw-json">
+                                <summary>Показать сырой JSON</summary>
+                                <pre>${esc(JSON.stringify(data, null, 2))}</pre>
+                            </details>
+                        </div>`;
 
+            populateComponentsFromInventory(inv);
             return true;
         }
 
@@ -330,6 +472,213 @@
                 output.classList.remove('hidden');
             } finally {
                 btn.disabled = false;
+            }
+        });
+        const dsForm = document.getElementById('datasheetForm');
+        const dsFileInput = document.getElementById('dsFileInput');
+        const loadTocBtn = document.getElementById('loadTocBtn');
+        const dsBadge = document.getElementById('dsStatusBadge');
+        const componentSelect = document.getElementById('componentSelect');
+        const componentManual = document.getElementById('componentManual');
+        const tocSection = document.getElementById('tocSection');
+        const tocList = document.getElementById('tocList');
+        const tocFilterInput = document.getElementById('tocFilterInput');
+        const manualRangeBlock = document.getElementById('manualRangeBlock');
+        const manualRangesInput = document.getElementById('manualRangesInput');
+        const convertBtn = document.getElementById('convertBtn');
+        const selectedStats = document.getElementById('selectedStats');
+        const mdResultBox = document.getElementById('mdResultBox');
+        const mdMeta = document.getElementById('mdMeta');
+        const mdOutput = document.getElementById('mdOutput');
+
+        let currentDocPath = '';
+        let currentChapters = [];
+
+        function populateComponentsFromInventory(inv) {
+            const items = [];
+            if (inv.mcu && inv.mcu.model) {
+                items.push({ value: inv.mcu.model, label: `${inv.mcu.model} (Основной МК)` });
+            }
+            if (Array.isArray(inv.devices)) {
+                inv.devices.forEach(d => {
+                    if (d.type === 'external_chip' || d.datasheet_needed) {
+                        const mark = d.datasheet_needed ? ' [нужен даташит]' : '';
+                        items.push({ value: d.name, label: `${d.name}${mark}` });
+                    }
+                });
+            }
+
+            componentSelect.innerHTML = '<option value="">Выберите компонент из Модуля 1</option>' +
+                items.map(i => `<option value="${esc(i.value)}">${esc(i.label)}</option>`).join('');
+        }
+
+        componentSelect.addEventListener('change', () => {
+            if (componentSelect.value) {
+                componentManual.value = componentSelect.value;
+            }
+        });
+
+        function updateSelectedStats() {
+            const checked = tocList.querySelectorAll('input[type="checkbox"]:checked');
+            selectedStats.textContent = `Выбрано глав: ${checked.length}`;
+        }
+
+        function renderTocList(chapters) {
+            tocList.innerHTML = chapters.map(ch => {
+                const indent = Math.min((ch.level - 1) * 18, 90);
+                const pageLabel = ch.start_page === ch.end_page
+                    ? `стр. ${ch.start_page}`
+                    : `стр. ${ch.start_page}–${ch.end_page}`;
+                return `
+                    <label class="toc-item" data-title="${esc(ch.title.toLowerCase())}" style="padding-left: ${indent + 6}px;">
+                        <input type="checkbox"
+                               data-start="${ch.start_page}"
+                               data-end="${ch.end_page}">
+                        <span>${esc(ch.title)}</span>
+                        <span class="toc-pages">${pageLabel}</span>
+                    </label>`;
+            }).join('');
+
+            tocList.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+                cb.addEventListener('change', updateSelectedStats);
+            });
+            updateSelectedStats();
+        }
+
+        tocFilterInput.addEventListener('input', () => {
+            const q = tocFilterInput.value.trim().toLowerCase();
+            tocList.querySelectorAll('.toc-item').forEach(el => {
+                const match = !q || el.dataset.title.includes(q);
+                el.style.display = match ? 'flex' : 'none';
+            });
+        });
+
+        document.getElementById('selectAllTocBtn').addEventListener('click', () => {
+            tocList.querySelectorAll('.toc-item').forEach(el => {
+                if (el.style.display !== 'none') {
+                    el.querySelector('input[type="checkbox"]').checked = true;
+                }
+            });
+            updateSelectedStats();
+        });
+
+        document.getElementById('clearAllTocBtn').addEventListener('click', () => {
+            tocList.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+                cb.checked = false;
+            });
+            updateSelectedStats();
+        });
+
+        function parseManualRanges(text) {
+            const ranges = [];
+            text.split(',').forEach(part => {
+                const trimmed = part.trim();
+                if (!trimmed) return;
+                const m = trimmed.match(/^(\d+)(?:\s*-\s*(\d+))?$/);
+                if (m) {
+                    const start = parseInt(m[1], 10);
+                    const end = m[2] ? parseInt(m[2], 10) : start;
+                    if (start >= 1 && end >= start) {
+                        ranges.push({ start_page: start, end_page: end });
+                    }
+                }
+            });
+            return ranges;
+        }
+
+        dsForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!dsFileInput.files.length) return;
+
+            const formData = new FormData();
+            formData.append('file', dsFileInput.files[0]);
+
+            loadTocBtn.disabled = true;
+            dsBadge.className = 'status-badge';
+            dsBadge.textContent = 'Загрузка файла и чтение оглавления...';
+            tocSection.classList.add('hidden');
+            mdResultBox.classList.add('hidden');
+
+            try {
+                const res = await fetch('/api/docs/toc', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) {
+                    throw new Error(data.error || data.detail || `HTTP ${res.status}`);
+                }
+
+                currentDocPath = data.saved_path;
+                currentChapters = Array.isArray(data.chapters) ? data.chapters : [];
+
+                renderTocList(currentChapters);
+                manualRangeBlock.classList.toggle('hidden', Boolean(data.has_toc));
+                tocSection.classList.remove('hidden');
+
+                dsBadge.className = 'status-badge ok';
+                dsBadge.textContent = data.has_toc
+                    ? `Оглавление загружено: ${currentChapters.length} глав, ${data.page_count} стр.`
+                    : `Закладок в файле нет (${data.page_count} стр.) — можно выбрать весь файл или указать страницы вручную`;
+            } catch (err) {
+                dsBadge.className = 'status-badge err';
+                dsBadge.textContent = `ОШИБКА: ${err.message}`;
+            } finally {
+                loadTocBtn.disabled = false;
+            }
+        });
+
+        convertBtn.addEventListener('click', async () => {
+            if (!currentDocPath) return;
+
+            let ranges = [];
+            tocList.querySelectorAll('input[type="checkbox"]:checked').forEach(cb => {
+                ranges.push({
+                    start_page: parseInt(cb.dataset.start, 10),
+                    end_page: parseInt(cb.dataset.end, 10)
+                });
+            });
+
+            if (!manualRangeBlock.classList.contains('hidden') && manualRangesInput.value.trim()) {
+                ranges = parseManualRanges(manualRangesInput.value);
+            }
+
+            if (!ranges.length) {
+                dsBadge.className = 'status-badge err';
+                dsBadge.textContent = 'Отметьте хотя бы одну главу или задайте диапазон страниц';
+                return;
+            }
+
+            convertBtn.disabled = true;
+            dsBadge.className = 'status-badge';
+            dsBadge.textContent = 'Конвертация выбранных глав в Markdown (PyMuPDF4LLM)...';
+            mdResultBox.classList.add('hidden');
+
+            try {
+                const res = await fetch('/api/docs/convert', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        file_path: currentDocPath,
+                        component_id: componentManual.value.trim() || 'unknown',
+                        ranges
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) {
+                    throw new Error(data.error || data.detail || `HTTP ${res.status}`);
+                }
+
+                dsBadge.className = 'status-badge ok';
+                dsBadge.textContent = `ГОТОВО — обработано страниц/разделов: ${data.pages_processed}`;
+                mdMeta.textContent = `Компонент: ${componentManual.value.trim() || '—'} | Размер Markdown: ${data.chars_count} символов`;
+                mdOutput.textContent = data.markdown || '';
+                mdResultBox.classList.remove('hidden');
+            } catch (err) {
+                dsBadge.className = 'status-badge err';
+                dsBadge.textContent = `ОШИБКА: ${err.message}`;
+            } finally {
+                convertBtn.disabled = false;
             }
         });
     </script>

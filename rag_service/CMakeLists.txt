@@ -19,8 +19,8 @@ add_executable(rag_service
     Services/HardwareInventoryService.h
     Services/HardwareInventoryService.cpp
     Services/AIService.cpp
-    
- "Services/AIService.h")
+    Repository/InventoryRepository.cpp
+    )
 
 target_include_directories(rag_service PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(rag_service PRIVATE Drogon::Drogon)

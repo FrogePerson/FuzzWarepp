@@ -13,6 +13,7 @@ services:
       - STATIC_ROOT=/app/www
       - STORAGE_DIR=/app/storage
       - RAG_SERVICE_URL=http://rag-service:8081
+      - DOC_CONVERTER_URL=http://doc-converter:8082
     volumes:
       - fuzzware_storage:/app/storage
     networks:
@@ -32,9 +33,15 @@ services:
     environment:
       - RAG_PORT=8081
       - STORAGE_DIR=/app/storage
+      - DOC_CONVERTER_URL=http://doc-converter:8082
       - GEMINI_API_KEY=${GEMINI_API_KEY}
-      - GEMINI_MODEL=gemini-3.5-flash
+      - GEMINI_MODEL=gemini-3.6-flash
       - GEMINI_API_BASE=${GEMINI_API_BASE:-https://generativelanguage.googleapis.com}
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_NAME=${DB_NAME:-fuzzware}
+      - DB_USER=${DB_USER:-fuzzware}
+      - DB_PASSWORD=${DB_PASSWORD:-fuzzware}
     volumes:
       - fuzzware_storage:/app/storage
     networks:
@@ -50,6 +57,53 @@ services:
         delay: 5s
         order: start-first
 
+  doc-converter:
+    image: ghcr.io/frogeperson/fuzzware-doc-converter:latest
+    environment:
+      - DOC_CONVERTER_PORT=8082
+      - STORAGE_DIR=/app/storage
+    volumes:
+      - fuzzware_storage:/app/storage
+    networks:
+      - fuzzware_net
+    stop_grace_period: 30s
+    deploy:
+      endpoint_mode: dnsrr
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+      update_config:
+        parallelism: 1
+        delay: 5s
+        order: start-first
+
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      - POSTGRES_DB=${DB_NAME:-fuzzware}
+      - POSTGRES_USER=${DB_USER:-fuzzware}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-fuzzware}
+    volumes:
+      - fuzzware_pgdata:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks:
+      - fuzzware_net
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-fuzzware} -d ${DB_NAME:-fuzzware}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      endpoint_mode: dnsrr
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+      update_config:
+        parallelism: 1
+        delay: 5s
+        order: stop-first
+
 networks:
   fuzzware_net:
     driver: overlay
@@ -57,4 +111,6 @@ networks:
 
 volumes:
   fuzzware_storage:
+    driver: local
+  fuzzware_pgdata:
     driver: local

@@ -9,5 +9,5 @@ public:
     METHOD_LIST_END
 
     void uploadBoardPdf(const drogon::HttpRequestPtr& req,
-            std::function<void(const drogon::HttpResponsePtr&)>&& callback); // забирает пдф с фронта и закидывает его в InventoryService::dispatchPdfToModule1, если она верпнула url уведомляет по /api/inventory
+            std::function<void(const drogon::HttpResponsePtr&)>&& callback); // Р·Р°Р±РёСЂР°РµС‚ РїРґС„ СЃ С„СЂРѕРЅС‚Р° Рё Р·Р°РєРёРґС‹РІР°РµС‚ РµРіРѕ РІ InventoryService::dispatchPdfToModule1, РµСЃР»Рё РѕРЅР° РІРµСЂРїРЅСѓР»Р° url СѓРІРµРґРѕРјР»СЏРµС‚ РїРѕ /api/inventory 
 };
