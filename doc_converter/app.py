@@ -16,6 +16,7 @@ STORAGE_DIR = Path(os.getenv("STORAGE_DIR", "/app/storage")).resolve()
 
 app = FastAPI(title="FuzzWare++ doc-converter", version="1.0.0")
 
+import re
 
 class TocRequest(BaseModel):
     file_path: str
@@ -38,6 +39,34 @@ class ChapterItem(BaseModel):
     title: str
     start_page: int
     end_page: int
+
+
+def clean_datasheet_markdown(md: str) -> str:
+    out = []
+    for line in md.splitlines():
+        s = line.strip()
+
+        if re.fullmatch(r"-{3,}", s):
+            continue
+
+        m_hdr = re.match(r"^(#{1,6})\s+(.+)$", s)
+        if m_hdr:
+            text = m_hdr.group(2).strip()
+            if text and (text[0].islower() or len(text) > 120 or text.endswith(".")):
+                out.append(text)
+                continue
+
+        if not s.startswith("#") and not s.startswith("|"):
+            plain = s.replace("**", "").strip()
+            m_sec = re.match(r"^(\d+(?:\.\d+)+)\s+([A-ZÀ-ß¨].+)$", plain)
+            if m_sec and len(plain) <= 120 and not plain.endswith((".", ";", ":")):
+                depth = min(2 + m_sec.group(1).count("."), 4)
+                out.append(f"{'#' * depth} {m_sec.group(1)} {m_sec.group(2).strip()}")
+                continue
+
+        out.append(line)
+
+    return "\n".join(out)
 
 
 def resolve_safe_path(raw_path: str) -> Path:
@@ -233,7 +262,7 @@ def convert_to_markdown(req: ConvertRequest):
             if not selected_pages:
                 raise HTTPException(status_code=400, detail="No valid pages selected")
 
-            markdown = pymupdf4llm.to_markdown(doc, pages=selected_pages)
+            markdown = pymupdf4llm.to_markdown(doc, pages=selected_pages, table_strategy="lines_strict")
             pages_processed = len(selected_pages)
 
     elif ext == ".docx":
@@ -260,12 +289,14 @@ def convert_to_markdown(req: ConvertRequest):
     else:
         raise HTTPException(status_code=415, detail=f"Unsupported file extension: {ext}")
 
+    markdown = clean_datasheet_markdown(markdown)
+
     md_path: Optional[str] = None
     if req.save_markdown:
         out_file = path.with_suffix(".md")
         out_file.write_text(markdown, encoding="utf-8")
         md_path = str(out_file)
-
+    
     return {
         "ok": True,
         "file_path": str(path),

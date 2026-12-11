@@ -42,13 +42,16 @@ services:
       - DB_NAME=${DB_NAME:-fuzzware}
       - DB_USER=${DB_USER:-fuzzware}
       - DB_PASSWORD=${DB_PASSWORD:-fuzzware}
+      - EMBED_PROVIDER=ollama
+      - LOCAL_EMBED_URL=http://ollama:11434
+      - LOCAL_EMBED_MODEL=embeddinggemma
     volumes:
       - fuzzware_storage:/app/storage
     networks:
       - fuzzware_net
     stop_grace_period: 30s
     deploy:
-      endpoint_mode: dnsrr
+      endpoint_mode: vip
       replicas: 1
       restart_policy:
         condition: on-failure
@@ -68,7 +71,7 @@ services:
       - fuzzware_net
     stop_grace_period: 30s
     deploy:
-      endpoint_mode: dnsrr
+      endpoint_mode: vip
       replicas: 1
       restart_policy:
         condition: on-failure
@@ -95,7 +98,23 @@ services:
       timeout: 5s
       retries: 5
     deploy:
-      endpoint_mode: dnsrr
+      endpoint_mode: vip
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+      update_config:
+        parallelism: 1
+        delay: 5s
+        order: stop-first
+  ollama:
+    image: ollama/ollama:latest
+    volumes:
+      - fuzzware_ollama:/root/.ollama
+    networks:
+      - fuzzware_net
+    stop_grace_period: 30s
+    deploy:
+      endpoint_mode: vip
       replicas: 1
       restart_policy:
         condition: on-failure
@@ -113,4 +132,6 @@ volumes:
   fuzzware_storage:
     driver: local
   fuzzware_pgdata:
+    driver: local
+  fuzzware_ollama:
     driver: local

@@ -345,6 +345,7 @@
 
             <div class="row-grid" style="margin-top: 14px; margin-bottom: 0;">
                 <button id="convertBtn" type="button">2. Нарезать выбранные главы в Markdown</button>
+                <button id="indexRagBtn" type="button" style="background: #238636;">3. Индексировать в RAG</button>
                 <span id="selectedStats" style="font-size: 13px; color: #9aa4b2;"></span>
             </div>
         </div>
@@ -354,7 +355,22 @@
             <pre id="mdOutput" class="md-preview"></pre>
         </div>
     </div>
+    <div class="card">
+        <h2>Модуль 1В: Проверка гибридного поиска (Vector + BM25 + RRF)</h2>
+        <p class="sub">Тестовый запрос по проиндексированным чанкам конкретного чипа</p>
 
+        <form id="ragSearchForm">
+            <div class="row-grid">
+                <input id="searchComponentInput" type="text" placeholder="Компонент (напр. 1986BE92FI)" required>
+                <input id="searchQueryInput" type="text" style="flex: 1;"
+                       placeholder="Запрос (напр. CLOCK_STATUS HSE_RDY или регистр флагов UART_FR)" required>
+                <button id="ragSearchBtn" type="submit">Найти в RAG</button>
+            </div>
+        </form>
+
+        <div id="ragSearchBadge" class="status-badge">Готов к поиску</div>
+        <div id="ragHitsView"></div>
+    </div>
     <script>
         const form = document.getElementById('uploadForm');
         const input = document.getElementById('pdfInput');
@@ -391,44 +407,44 @@
                 const pins = Array.isArray(d.pins) && d.pins.length ? esc(d.pins.join(', ')) : '—';
 
                 return `
-                            <tr>
-                                <td><strong>${esc(d.name)}</strong></td>
-                                <td>${typeTag}</td>
-                                <td>${esc(d.interface || '—')}</td>
-                                <td class="pins-col">${pins}</td>
-                                <td>${esc(d.purpose)}</td>
-                                <td>${dsTag}</td>
-                            </tr>`;
+                                <tr>
+                                    <td><strong>${esc(d.name)}</strong></td>
+                                    <td>${typeTag}</td>
+                                    <td>${esc(d.interface || '—')}</td>
+                                    <td class="pins-col">${pins}</td>
+                                    <td>${esc(d.purpose)}</td>
+                                    <td>${dsTag}</td>
+                                </tr>`;
             }).join('');
 
             inventoryView.innerHTML = `
-                        <div class="inv-card">
-                            <div class="inv-meta">
-                                <div><strong>Плата:</strong> ${esc(inv.board_name)}</div>
-                                <div><strong>МК:</strong> ${esc(mcu.model)} (${esc(mcu.vendor)})</div>
-                                <div><strong>Ядро:</strong> ${esc(mcu.core_hint)}</div>
-                                <div><strong>Устройств:</strong> ${devices.length}</div>
-                            </div>
-                            <div class="table-wrap">
-                                <table class="inv-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Устройство</th>
-                                            <th>Тип</th>
-                                            <th>Интерфейс</th>
-                                            <th>Пины</th>
-                                            <th>Назначение</th>
-                                            <th>Даташит</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>${rows}</tbody>
-                                </table>
-                            </div>
-                            <details class="raw-json">
-                                <summary>Показать сырой JSON</summary>
-                                <pre>${esc(JSON.stringify(data, null, 2))}</pre>
-                            </details>
-                        </div>`;
+                            <div class="inv-card">
+                                <div class="inv-meta">
+                                    <div><strong>Плата:</strong> ${esc(inv.board_name)}</div>
+                                    <div><strong>МК:</strong> ${esc(mcu.model)} (${esc(mcu.vendor)})</div>
+                                    <div><strong>Ядро:</strong> ${esc(mcu.core_hint)}</div>
+                                    <div><strong>Устройств:</strong> ${devices.length}</div>
+                                </div>
+                                <div class="table-wrap">
+                                    <table class="inv-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Устройство</th>
+                                                <th>Тип</th>
+                                                <th>Интерфейс</th>
+                                                <th>Пины</th>
+                                                <th>Назначение</th>
+                                                <th>Даташит</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>${rows}</tbody>
+                                    </table>
+                                </div>
+                                <details class="raw-json">
+                                    <summary>Показать сырой JSON</summary>
+                                    <pre>${esc(JSON.stringify(data, null, 2))}</pre>
+                                </details>
+                            </div>`;
 
             populateComponentsFromInventory(inv);
             return true;
@@ -530,13 +546,13 @@
                     ? `стр. ${ch.start_page}`
                     : `стр. ${ch.start_page}–${ch.end_page}`;
                 return `
-                    <label class="toc-item" data-title="${esc(ch.title.toLowerCase())}" style="padding-left: ${indent + 6}px;">
-                        <input type="checkbox"
-                               data-start="${ch.start_page}"
-                               data-end="${ch.end_page}">
-                        <span>${esc(ch.title)}</span>
-                        <span class="toc-pages">${pageLabel}</span>
-                    </label>`;
+                        <label class="toc-item" data-title="${esc(ch.title.toLowerCase())}" style="padding-left: ${indent + 6}px;">
+                            <input type="checkbox"
+                                   data-start="${ch.start_page}"
+                                   data-end="${ch.end_page}">
+                            <span>${esc(ch.title)}</span>
+                            <span class="toc-pages">${pageLabel}</span>
+                        </label>`;
             }).join('');
 
             tocList.querySelectorAll('input[type="checkbox"]').forEach(cb => {
@@ -679,6 +695,126 @@
                 dsBadge.textContent = `ОШИБКА: ${err.message}`;
             } finally {
                 convertBtn.disabled = false;
+            }
+        });
+
+        const indexRagBtn = document.getElementById('indexRagBtn');
+        const ragSearchForm = document.getElementById('ragSearchForm');
+        const searchComponentInput = document.getElementById('searchComponentInput');
+        const searchQueryInput = document.getElementById('searchQueryInput');
+        const ragSearchBtn = document.getElementById('ragSearchBtn');
+        const ragSearchBadge = document.getElementById('ragSearchBadge');
+        const ragHitsView = document.getElementById('ragHitsView');
+
+        function collectSelectedRanges() {
+            let ranges = [];
+            tocList.querySelectorAll('input[type="checkbox"]:checked').forEach(cb => {
+                ranges.push({
+                    start_page: parseInt(cb.dataset.start, 10),
+                    end_page: parseInt(cb.dataset.end, 10)
+                });
+            });
+            if (!manualRangeBlock.classList.contains('hidden') && manualRangesInput.value.trim()) {
+                ranges = parseManualRanges(manualRangesInput.value);
+            }
+            return ranges;
+        }
+
+        indexRagBtn.addEventListener('click', async () => {
+            if (!currentDocPath) return;
+            const componentId = componentManual.value.trim();
+            if (!componentId) {
+                dsBadge.className = 'status-badge err';
+                dsBadge.textContent = 'Укажите имя компонента (например, 1986BE92FI)';
+                return;
+            }
+            const ranges = collectSelectedRanges();
+            if (!ranges.length) {
+                dsBadge.className = 'status-badge err';
+                dsBadge.textContent = 'Выберите главы или укажите диапазоны страниц';
+                return;
+            }
+
+            indexRagBtn.disabled = true;
+            convertBtn.disabled = true;
+            dsBadge.className = 'status-badge';
+            dsBadge.textContent = 'Конвертация → Чанкинг → Эмбеддинги Gemini → PostgreSQL...';
+
+            try {
+                const res = await fetch('/api/rag/index', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        inventory_id: 0,
+                        component_id: componentId,
+                        file_path: currentDocPath,
+                        ranges
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) {
+                    throw new Error(data.error || `HTTP ${res.status}`);
+                }
+
+                dsBadge.className = 'status-badge ok';
+                dsBadge.textContent = `В БАЗЕ RAG — doc_id=${data.document_id}, чанков: ${data.chunks_count}, страниц: ${data.pages_processed}`;
+                searchComponentInput.value = componentId;
+            } catch (err) {
+                dsBadge.className = 'status-badge err';
+                dsBadge.textContent = `ОШИБКА RAG: ${err.message}`;
+            } finally {
+                indexRagBtn.disabled = false;
+                convertBtn.disabled = false;
+            }
+        });
+
+        ragSearchForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const componentId = searchComponentInput.value.trim();
+            const query = searchQueryInput.value.trim();
+            if (!componentId || !query) return;
+
+            ragSearchBtn.disabled = true;
+            ragSearchBadge.className = 'status-badge';
+            ragSearchBadge.textContent = 'Векторизация запроса и гибридный поиск (HNSW + GIN + RRF)...';
+            ragHitsView.innerHTML = '';
+
+            try {
+                const res = await fetch('/api/rag/search', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        inventory_id: 0,
+                        component_id: componentId,
+                        query,
+                        top_k: 5
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) {
+                    throw new Error(data.error || `HTTP ${res.status}`);
+                }
+
+                const hits = Array.isArray(data.hits) ? data.hits : [];
+                ragSearchBadge.className = 'status-badge ok';
+                ragSearchBadge.textContent = `Найдено чанков: ${hits.length} (компонент: ${componentId})`;
+
+                ragHitsView.innerHTML = hits.map((h, idx) => `
+                    <div class="inv-card">
+                        <div class="inv-meta" style="margin-bottom: 10px;">
+                            <div><strong>#${idx + 1}</strong></div>
+                            <div><strong>Раздел:</strong> ${esc(h.section_path || '—')}</div>
+                            <div><strong>RRF:</strong> ${Number(h.rrf_score).toFixed(4)}</div>
+                            <div><strong>Cosine:</strong> ${Number(h.vec_sim).toFixed(4)}</div>
+                            <div><strong>Lex:</strong> ${Number(h.lex_score).toFixed(4)}</div>
+                        </div>
+                        <pre style="white-space: pre-wrap;">${esc(h.content)}</pre>
+                    </div>`).join('');
+            } catch (err) {
+                ragSearchBadge.className = 'status-badge err';
+                ragSearchBadge.textContent = `ОШИБКА ПОИСКА: ${err.message}`;
+            } finally {
+                ragSearchBtn.disabled = false;
             }
         });
     </script>
